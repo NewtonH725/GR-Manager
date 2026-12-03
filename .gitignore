@@ -1,0 +1,21 @@
+# File intermedi DOE (mai committati)
+.tmp/
+
+# Segreti e credenziali
+.env
+*.jks
+*.keystore
+keystore.properties
+credentials.json
+token.json
+
+# Artefatti Gradle / Android / IDE / Python
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+__pycache__/
+.venv/
