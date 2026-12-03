@@ -91,30 +91,44 @@ class UsbMtpTransport(
                 val storageId = storageMap[target] ?: storageMap.values.firstOrNull()
                     ?: return@runCatching emptyList()
 
-                val handles = mtp.getObjectHandles(storageId, 0, 0) ?: IntArray(0)
                 val grouped = linkedMapOf<String, MutableList<MtpEntry>>()
+                val visitedDirs = mutableSetOf<Int>()
 
-                for (handle in handles) {
-                    val info = mtp.getObjectInfo(handle) ?: continue
-                    if (info.format == MtpConstants.FORMAT_ASSOCIATION) continue
-                    val name = info.name ?: continue
-                    val ext = name.substringAfterLast('.', "").uppercase(Locale.US)
-                    if (ext != "JPG" && ext != "JPEG" && ext != "DNG") continue
+                fun scanFolder(parentHandle: Int, folderName: String) {
+                    if (!visitedDirs.add(parentHandle)) return
+                    val handles = mtp.getObjectHandles(storageId, 0, parentHandle) ?: return
+                    for (handle in handles) {
+                        val info = mtp.getObjectInfo(handle) ?: continue
+                        val name = info.name ?: continue
+                        if (info.format == MtpConstants.FORMAT_ASSOCIATION) {
+                            scanFolder(handle, name)
+                            continue
+                        }
+                        val ext = name.substringAfterLast('.', "").uppercase(Locale.US)
+                        if (ext != "JPG" && ext != "JPEG" && ext != "DNG") continue
 
-                    val basename = name.substringBeforeLast('.')
-                    val dirName = "MTP_$storageId"
-                    handleIndex["$dirName/$name"] = handle
-                    grouped.getOrPut("$dirName/$basename") { mutableListOf() }.add(
-                        MtpEntry(
-                            dirName = dirName,
-                            fileName = name,
-                            basename = basename,
-                            ext = ext,
-                            size = info.compressedSize.toLong(),
-                            dateMillis = info.dateCreated
+                        val basename = name.substringBeforeLast('.')
+                        handleIndex["$folderName/$name"] = handle
+                        grouped.getOrPut("$folderName/$basename") { mutableListOf() }.add(
+                            MtpEntry(
+                                dirName = folderName,
+                                fileName = name,
+                                basename = basename,
+                                ext = ext,
+                                size = info.compressedSize.toLong(),
+                                dateMillis = info.dateCreated
+                            )
                         )
-                    )
+                    }
                 }
+
+                // 0 = root directory on MTP; traverse DCIM/100RICOH recursively
+                scanFolder(0, "MTP_$storageId")
+                if (grouped.isEmpty()) {
+                    // Fallback: -1 (0xFFFFFFFF) requests all objects flat on some MTP stacks
+                    scanFolder(-1, "MTP_$storageId")
+                }
+                SessionLogBuffer.info("MTP", "listPhotos($target, storage=$storageId) -> ${grouped.size} items")
 
                 grouped.map { (key, list) ->
                     val jpg = list.firstOrNull { it.ext == "JPG" || it.ext == "JPEG" }

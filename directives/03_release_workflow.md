@@ -17,4 +17,4 @@ Standardizzare la verifica pre-release, la compilazione e la pubblicazione degli
 
 ## Casi Limite & Note Apprese
 - `BuildConfig.VERSION_NAME` e `BuildConfig.VERSION_CODE` sono esposti tramite `buildFeatures { buildConfig = true }` in `app/build.gradle.kts` e mostrati in `SettingsLogSheet` + `SessionLogBuffer.exportForAntigravity()`.
-- `GitHubUpdater` interroga `https://api.github.com/repos/NewtonH725/GR-Manager/releases/latest`.
+- `GitHubUpdater` interroga `https://api.github.com/repos/NewtonH725/GR-Manager/releases/latest` ad ogni cold start (`checkOnStartupOnce()`) su un `OkHttpClient` isolato (mai legato al `socketFactory` Wi-Fi camera), confronta `tag_name` con `BuildConfig.VERSION_NAME` via SemVer e mostra `UpdateDialog` con download in streaming in `cacheDir/updates/` e installazione tramite `FileProvider` (`REQUEST_INSTALL_PACKAGES`).

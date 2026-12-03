@@ -10,6 +10,7 @@ import android.hardware.usb.UsbManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,12 +20,14 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.grmanager.session.SessionState
 import com.grmanager.transport.CameraPhoto
+import com.grmanager.ui.components.UpdateDialog
 import com.grmanager.ui.screens.ConnectScreen
 import com.grmanager.ui.screens.GalleryScreen
 import com.grmanager.ui.screens.RemoteShootScreen
 import com.grmanager.ui.screens.SettingsLogSheet
 import com.grmanager.ui.screens.ViewerScreen
 import com.grmanager.ui.theme.GrManagerTheme
+import com.grmanager.update.GitHubUpdater
 
 class MainActivity : ComponentActivity() {
 
@@ -61,9 +64,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             GrManagerTheme {
                 val uiState by controller.uiState.collectAsState()
+                val updateState by GitHubUpdater.state.collectAsState()
                 var showSettings by remember { mutableStateOf(false) }
                 var showRemoteShoot by remember { mutableStateOf(false) }
                 var viewerArgs by remember { mutableStateOf<Pair<List<CameraPhoto>, Int>?>(null) }
+
+                LaunchedEffect(Unit) {
+                    GitHubUpdater.checkOnStartupOnce()
+                }
 
                 when {
                     showRemoteShoot -> {
@@ -108,6 +116,8 @@ class MainActivity : ComponentActivity() {
                         onDismiss = { showSettings = false }
                     )
                 }
+
+                UpdateDialog(state = updateState)
             }
         }
     }
